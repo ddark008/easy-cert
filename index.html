@@ -11,13 +11,15 @@
       <header class="space-y-2 text-center">
         <h1 class="wrap-anywhere text-3xl font-bold sm:text-4xl" id="server-name">EasyCert</h1>
         <p class="text-base-content/70">Настройте вход с этого устройства.</p>
-        <button class="btn btn-ghost btn-sm" id="site-info-button" type="button" aria-haspopup="dialog" aria-controls="site-info">О сайте</button>
       </header>
 
       <form id="enrollment" class="card card-border bg-base-100 shadow-sm">
         <div class="card-body gap-4">
           <div class="grid gap-2">
-            <label class="font-medium" for="person">Ваше имя</label>
+            <div class="flex items-center justify-between gap-3">
+              <label class="font-medium" for="person">Ваше имя</label>
+              <button class="btn btn-circle btn-outline btn-sm" id="site-info-button" type="button" aria-label="О сайте" aria-haspopup="dialog" aria-controls="site-info" title="О сайте">?</button>
+            </div>
             <input class="input w-full" id="person" required maxlength="64" autocomplete="name" placeholder="Например, Пользователь">
           </div>
           <div class="grid gap-2">
@@ -30,15 +32,20 @@
         </div>
       </form>
 
-      <div id="issued" class="space-y-4" hidden>
-        <section class="card card-border bg-base-100 shadow-sm" aria-labelledby="install-title">
+      <div id="issued" class="certificate-issue" data-attached hidden>
+        <section class="certificate-install card card-border bg-base-100" aria-labelledby="install-title">
           <div class="card-body gap-4">
-            <h2 class="card-title" id="install-title" tabindex="-1">Установите сертификат</h2>
-            <p>Скачайте файл на это устройство. Ниже появятся пароль и шаги установки.</p>
+            <div class="flex items-center justify-between gap-3">
+              <h2 class="card-title" id="install-title" tabindex="-1">Установите сертификат</h2>
+            </div>
+            <p class="certificate-label wrap-anywhere text-sm">
+              <span class="block">Имя в списке сертификатов</span>
+              <strong id="certificate-label"></strong>
+            </p>
+            <p>Скачайте файл для установки на это устройство. Храните файл и пароль у себя.</p>
             <button class="btn btn-primary btn-lg w-full" id="download-private" type="button">Скачать для установки</button>
 
             <div id="install-details" class="space-y-4 border-t border-base-300 pt-4" hidden>
-              <p class="wrap-anywhere text-sm text-base-content/70">В списке сертификатов ищите <strong id="certificate-label"></strong>.</p>
               <div class="grid gap-2">
                 <label class="font-medium" for="password">Пароль для установки</label>
                 <div class="flex flex-wrap gap-2">
@@ -63,9 +70,9 @@
           </div>
         </section>
 
-        <section class="card card-border bg-base-100 shadow-sm" id="share" aria-labelledby="share-title" hidden>
-          <div class="card-body gap-4">
-            <h2 class="card-title" id="share-title">Отправьте сертификат</h2>
+        <section class="certificate-share card card-border bg-base-100" aria-labelledby="share-title">
+          <h2 class="certificate-tab card-title justify-between gap-3 px-6 py-3" id="share-title">Отправьте владельцу <code class="certificate-extension">.crt</code></h2>
+          <div class="card-body gap-4" id="share-details" hidden>
             <p>Отправьте файл из этого раздела тому, от кого получили ссылку. Дождитесь, пока вам подтвердят доступ.</p>
             <div class="flex flex-wrap gap-2">
               <button class="btn btn-neutral" id="download-public" type="button">Скачать для отправки</button>

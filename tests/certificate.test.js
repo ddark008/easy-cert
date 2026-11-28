@@ -21,9 +21,9 @@ test('issues a five-year P-256 identity and a protected PKCS#12 with the same ce
   const certificate = new X509Certificate(identity.pem);
 
   assert.equal(identity.label, 'EasyCert — Пользователь · Телефон');
-  assert.equal(certificate.toLegacyObject().subject.CN, identity.label);
-  assert.equal(certificate.toLegacyObject().subject.name, 'Пользователь');
-  assert.equal(certificate.toLegacyObject().subject.OU, 'Телефон');
+  const distinguishedName = 'CN=EasyCert — Пользователь · Телефон\nname=Пользователь\nOU=Телефон';
+  assert.equal(certificate.subject, distinguishedName);
+  assert.equal(certificate.issuer, distinguishedName);
   assert.equal(certificate.publicKey.asymmetricKeyDetails.namedCurve, 'prime256v1');
   assert.equal(certificate.ca, false);
   assert.deepEqual(certificate.keyUsage, ['1.3.6.1.5.5.7.3.2']);

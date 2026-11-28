@@ -27,7 +27,8 @@ const instructions = {
 };
 
 const byId = id => document.getElementById(id);
-byId('site-info-button').addEventListener('click', () => byId('site-info').showModal());
+const siteInfoButton = byId('site-info-button');
+siteInfoButton.addEventListener('click', () => byId('site-info').showModal());
 const form = byId('enrollment');
 const generate = byId('generate');
 const formError = byId('form-error');
@@ -95,9 +96,12 @@ form.addEventListener('submit', async event => {
       throw new RangeError('Откройте ссылку в Chrome. Адрес должен начинаться с «https://».');
     }
     identity = await generateIdentity({ server: serverName, name: person.value, device: device.value });
+    byId('certificate-label').textContent = identity.label;
+    const installTitle = byId('install-title');
+    installTitle.after(siteInfoButton);
     form.hidden = true;
     issued.hidden = false;
-    byId('install-title').focus();
+    installTitle.focus();
   } catch (error) {
     formError.textContent = error instanceof RangeError
       ? error.message
@@ -120,18 +124,26 @@ function download(content, type, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-byId('download-private').addEventListener('click', () => {
+byId('download-private').addEventListener('click', event => {
   download(identity.pkcs12, 'application/x-pkcs12', 'client-install.p12');
   if (!installDetails.hidden) return;
+  const tab = byId('share-title');
+  const attachedTop = tab.getBoundingClientRect().top;
   password.value = identity.password;
-  byId('certificate-label').textContent = identity.label;
   certificate.value = identity.pem;
   byId('fingerprint').textContent = identity.fingerprint;
   installDetails.hidden = false;
-  byId('share').hidden = false;
-  const button = byId('download-private');
-  button.classList.remove('btn-lg', 'w-full');
-  button.classList.add('self-start');
+  byId('share-details').hidden = false;
+  issued.removeAttribute('data-attached');
+  event.currentTarget.classList.remove('btn-lg', 'w-full');
+  event.currentTarget.classList.add('self-start');
+  if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    const offset = attachedTop - tab.getBoundingClientRect().top;
+    tab.animate(
+      [{ transform: `translateY(${offset}px) rotate(-1deg)` }, { transform: 'none' }],
+      { duration: 350, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    );
+  }
 });
 
 byId('download-public').addEventListener('click', () => {

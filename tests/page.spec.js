@@ -25,6 +25,15 @@ test('issues, downloads and copies a matching client identity without network re
   await page.getByLabel('Название устройства').fill('Ноутбук');
   await page.getByRole('button', { name: 'Создать сертификат' }).click();
   await expect(page.getByRole('heading', { name: 'Установите сертификат' })).toBeFocused();
+  await expect(page.getByText('DemoServer — Пользователь · Ноутбук')).toBeVisible();
+  const installCard = page.getByRole('region', { name: 'Установите сертификат', exact: true });
+  const help = installCard.getByRole('button', { name: 'О сайте' });
+  await expect(help).toHaveText('?');
+  await help.click();
+  const dialog = page.getByRole('dialog', { name: 'Что делает сайт' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Закрыть' }).click();
+  await expect(help).toBeFocused();
   const password = page.getByLabel('Пароль для установки');
   const certificate = page.getByLabel('Сертификат текстом');
   await expect(password).toBeHidden();
@@ -34,7 +43,6 @@ test('issues, downloads and copies a matching client identity without network re
   expect(install.name).toBe('client-install.p12');
   await expect(password).toHaveValue(/^[a-f0-9]{32}$/);
   const passphrase = await password.inputValue();
-  await expect(page.getByText('DemoServer — Пользователь · Ноутбук')).toBeVisible();
   await expect(page.getByText(/удалите файл client-install\.p12/)).toBeVisible();
 
   const publicFile = await download(page, 'Скачать для отправки');
@@ -72,6 +80,33 @@ test('issues, downloads and copies a matching client identity without network re
   const reissuedCertificate = await download(page, 'Скачать для отправки');
   expect(new X509Certificate(reissuedCertificate.bytes).fingerprint256).not.toBe(publicCertificate.fingerprint256);
 });
+
+for (const reducedMotion of ['no-preference', 'reduce']) {
+  test(`detaches the share tab on download with motion preference ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('./#name=Гость');
+    await page.getByLabel('Название устройства').fill('Телефон');
+    await page.getByRole('button', { name: 'Создать сертификат' }).click();
+    const share = page.getByRole('region', { name: 'Отправьте владельцу' });
+    const tab = share.getByRole('heading');
+    await expect(tab).toBeVisible();
+    await expect(share).toHaveCSS('border-top-style', 'dashed');
+    await expect(page.getByRole('button', { name: 'Скачать для отправки' })).toBeHidden();
+
+    await tab.evaluate(heading => {
+      document.getElementById('download-private').addEventListener('click', () => {
+        for (const animation of heading.getAnimations()) animation.pause();
+      }, { once: true });
+    });
+    const install = await download(page, 'Скачать для установки');
+    expect(install.name).toBe('client-install.p12');
+    await expect(share).toHaveCSS('border-top-style', 'solid');
+    const animations = await tab.evaluate(heading => heading.getAnimations().length);
+    expect(animations).toBe(reducedMotion === 'reduce' ? 0 : 1);
+    await expect(page.getByRole('button', { name: 'Скачать для отправки' })).toBeEnabled();
+    await expect(page.getByLabel('Пароль для установки')).toBeVisible();
+  });
+}
 
 test('validates input and applies link changes', async ({ page }) => {
   await page.goto('./');

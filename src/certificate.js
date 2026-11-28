@@ -1,8 +1,8 @@
-import { BitString, Integer, OctetString, Utf8String } from 'asn1js';
+import { BitString, Integer, OctetString, Sequence, Set as Asn1Set, Utf8String } from 'asn1js';
 import {
   Attribute, AttributeTypeAndValue, AuthenticatedSafe, BasicConstraints,
   CertBag, Certificate, Extension, ExtKeyUsage, PFX, PKCS8ShroudedKeyBag,
-  PrivateKeyInfo, SafeBag, SafeContents, Time,
+  PrivateKeyInfo, RelativeDistinguishedNames, SafeBag, SafeContents, Time,
 } from 'pkijs';
 
 const identityAlgorithm = { name: 'ECDSA', namedCurve: 'P-256' };
@@ -60,11 +60,15 @@ export async function generateIdentity({ server, name, device, now = new Date() 
   const personName = subjectValue(name);
   const deviceName = subjectValue(device);
   const label = certificateLabel(resolveServerName(server), personName, deviceName);
-  const subject = [
+  const attributes = [
     subjectField('2.5.4.3', label),
     subjectField('2.5.4.41', personName),
     subjectField('2.5.4.11', deviceName),
   ];
+  // PKIjs writes a bare typesAndValues array as a single RDN.
+  const distinguishedName = RelativeDistinguishedNames.fromBER(new Sequence({
+    value: attributes.map(attribute => new Asn1Set({ value: [attribute.toSchema()] })),
+  }).toBER(false));
   const issuedAt = new Date(now);
   issuedAt.setUTCMilliseconds(0);
   const expiresAt = new Date(issuedAt);
@@ -81,6 +85,8 @@ export async function generateIdentity({ server, name, device, now = new Date() 
     serialNumber: new Integer({ valueHex: serial.buffer }),
     notBefore: certificateTime(issuedAt),
     notAfter: certificateTime(expiresAt),
+    issuer: distinguishedName,
+    subject: distinguishedName,
     extensions: [
       extension('2.5.29.19', new BasicConstraints({ cA: false }).toSchema(), true),
       extension('2.5.29.15', new BitString({
@@ -90,8 +96,6 @@ export async function generateIdentity({ server, name, device, now = new Date() 
       extension('2.5.29.37', new ExtKeyUsage({ keyPurposes: [clientAuthOid] }).toSchema()),
     ],
   });
-  certificate.subject.typesAndValues = subject;
-  certificate.issuer.typesAndValues = subject;
   await certificate.subjectPublicKeyInfo.importKey(keyPair.publicKey);
   await certificate.sign(keyPair.privateKey, 'SHA-256');
 
