@@ -1,4 +1,6 @@
 import './style.css';
+import copyText from 'copy-to-clipboard';
+import { build as buildPlist } from 'plist';
 import { generateIdentity, resolveServerName } from './certificate.js';
 
 const openServer = 'После подтверждения доступа откройте адрес сервера в Chrome. Если браузер предложит выбрать сертификат, выберите установленный.';
@@ -10,8 +12,9 @@ const instructions = {
     openServer,
   ],
   ios: [
-    'Откройте скачанный файл в приложении «Файлы». Если появится «Профиль загружен», откройте «Настройки», нажмите на эту строку и выберите «Установить».',
-    'Введите пароль с этой страницы, когда устройство его запросит.',
+    'Скопируйте пароль. Если уведомление «Профиль загружен» ещё не появилось, откройте скачанный файл в приложении «Файлы».',
+    'В «Настройках» нажмите «Профиль загружен» или откройте «Основные» → «VPN и управление устройством». Выберите профиль с указанным выше именем и нажмите «Установить».',
+    'Когда iPhone или iPad запросит пароль сертификата, вставьте пароль с этой страницы.',
     openServer,
   ],
   windows: [
@@ -41,6 +44,7 @@ const password = byId('password');
 const certificate = byId('certificate');
 const issued = byId('issued');
 let identity;
+let installContent;
 
 const parameters = new URLSearchParams(location.hash.slice(1));
 const serverName = resolveServerName(parameters.get('server'));
@@ -81,6 +85,10 @@ function showInstructions() {
 }
 
 platform.value = detectPlatform();
+const isIOS = platform.value === 'ios';
+const installFilename = isIOS ? 'client-install.mobileconfig' : 'client-install.p12';
+const installMimeType = isIOS ? 'application/x-apple-aspen-config' : 'application/x-pkcs12';
+byId('install-filename').textContent = installFilename;
 showInstructions();
 prefillModel();
 platform.addEventListener('change', showInstructions);
@@ -96,6 +104,7 @@ form.addEventListener('submit', async event => {
       throw new RangeError('Откройте ссылку в Chrome. Адрес должен начинаться с «https://».');
     }
     identity = await generateIdentity({ server: serverName, name: person.value, device: device.value });
+    installContent = isIOS ? createIOSProfile(identity) : identity.pkcs12;
     byId('certificate-label').textContent = identity.label;
     const installTitle = byId('install-title');
     installTitle.after(siteInfoButton);
@@ -124,8 +133,29 @@ function download(content, type, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
+function createIOSProfile({ label, pkcs12 }) {
+  const displayName = label.replace(/[\p{Cs}\uFFFE\uFFFF]/gu, '\uFFFD');
+  const uuid = crypto.randomUUID();
+  const identifier = `io.github.ddark008.easy-cert.${uuid}`;
+  return buildPlist({
+    PayloadType: 'Configuration',
+    PayloadVersion: 1,
+    PayloadUUID: uuid,
+    PayloadIdentifier: identifier,
+    PayloadDisplayName: displayName,
+    PayloadContent: [{
+      PayloadType: 'com.apple.security.pkcs12',
+      PayloadVersion: 1,
+      PayloadUUID: crypto.randomUUID(),
+      PayloadIdentifier: `${identifier}.identity`,
+      PayloadDisplayName: displayName,
+      PayloadContent: pkcs12,
+    }],
+  });
+}
+
 byId('download-private').addEventListener('click', event => {
-  download(identity.pkcs12, 'application/x-pkcs12', 'client-install.p12');
+  download(installContent, installMimeType, installFilename);
   if (!installDetails.hidden) return;
   const tab = byId('share-title');
   const attachedTop = tab.getBoundingClientRect().top;
@@ -151,14 +181,13 @@ byId('download-public').addEventListener('click', () => {
 });
 
 async function copy(field, status, confirmation) {
-  try {
-    await navigator.clipboard.writeText(field.value);
+  if (await copyText(field.value)) {
     status.textContent = confirmation;
-  } catch {
-    field.focus();
-    field.select();
-    status.textContent = 'Текст выделен. Скопируйте его вручную.';
+    return;
   }
+  field.focus();
+  field.select();
+  status.textContent = 'Текст выделен. Скопируйте его вручную.';
 }
 
 byId('copy-password').addEventListener('click', () => {

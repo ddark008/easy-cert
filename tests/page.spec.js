@@ -140,6 +140,7 @@ test('prefills the model, switches platform instructions and supports manual cop
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: async () => { throw new DOMException('Clipboard denied', 'NotAllowedError'); } },
     });
+    document.execCommand = () => false;
   });
   await page.goto('./');
   const device = page.getByLabel('Название устройства');
@@ -171,6 +172,68 @@ test('prefills the model, switches platform instructions and supports manual cop
   await expect(certificate).toBeFocused();
   expect(await certificate.evaluate(field => field.selectionEnd - field.selectionStart))
     .toBe((await certificate.inputValue()).length);
+});
+
+test('copies the installation password on iPhone when the async clipboard is blocked', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' });
+    navigator.clipboard.writeText = async () => { throw new DOMException('Clipboard denied', 'NotAllowedError'); };
+  });
+  await page.goto('./');
+  await page.getByLabel('Ваше имя').fill('Гость');
+  await page.getByLabel('Название устройства').fill('iPhone');
+  await page.getByRole('button', { name: 'Создать сертификат' }).click();
+  await download(page, 'Скачать для установки');
+
+  const password = await page.getByLabel('Пароль для установки').inputValue();
+  const copyButton = page.getByRole('button', { name: 'Скопировать пароль' });
+  await copyButton.click();
+  await expect(page.getByText('Пароль скопирован', { exact: true })).toBeVisible({ timeout: 1000 });
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(password);
+  await expect(copyButton).toBeFocused();
+});
+
+test('downloads an iPhone profile named after the installed identity', async ({ page }) => {
+  const fragment = new URLSearchParams({ server: 'Дом & <сервер>', name: 'Гость' });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' });
+  });
+  await page.goto('./#' + fragment);
+  await page.getByLabel('Название устройства').fill('iPhone 📱');
+  await page.getByRole('button', { name: 'Создать сертификат' }).click();
+  const profile = await download(page, 'Скачать для установки');
+  expect(profile.name).toBe('client-install.mobileconfig');
+  await expect(page.getByText(/удалите файл client-install\.mobileconfig/)).toBeVisible();
+
+  const settings = await page.evaluate(xml => {
+    const plist = new DOMParser().parseFromString(xml, 'application/xml');
+    const get = (dict, key) => [...dict.children].find(child => child.tagName === 'key' && child.textContent === key)
+      ?.nextElementSibling;
+    const profile = plist.querySelector('plist > dict');
+    const payload = get(profile, 'PayloadContent').firstElementChild;
+    return {
+      profileType: get(profile, 'PayloadType').textContent,
+      profileName: get(profile, 'PayloadDisplayName').textContent,
+      payloadName: get(payload, 'PayloadDisplayName').textContent,
+      payloadType: get(payload, 'PayloadType').textContent,
+      data: get(payload, 'PayloadContent').textContent,
+      hasPassword: Boolean(get(payload, 'Password')),
+    };
+  }, profile.bytes.toString('utf8'));
+  expect(settings.profileType).toBe('Configuration');
+  expect(settings.profileName).toBe('Дом & <сервер> — Гость · iPhone 📱');
+  expect(settings.payloadName).toBe(settings.profileName);
+  expect(settings.payloadType).toBe('com.apple.security.pkcs12');
+  expect(settings.hasPassword).toBe(false);
+  const passphrase = await page.getByLabel('Пароль для установки').inputValue();
+  const cert = execFileSync('openssl', ['pkcs12', '-nokeys', '-passin', 'env:TEST_PASSPHRASE'], {
+    input: Buffer.from(settings.data, 'base64'),
+    env: { ...process.env, TEST_PASSPHRASE: passphrase },
+  });
+  const { bytes } = await download(page, 'Скачать для отправки');
+  expect(new X509Certificate(cert).raw).toEqual(new X509Certificate(bytes).raw);
+  expect((await download(page, 'Скачать для установки')).bytes.equals(profile.bytes)).toBe(true);
 });
 
 test('shows help, adapts to the system theme and reports an unavailable Web Crypto API', async ({ page }) => {
@@ -207,6 +270,8 @@ test('serves the project and dependency license texts at the Pages subpath', asy
       'node_modules/@noble/hashes/LICENSE',
       'node_modules/@peculiar/utils/LICENSE',
       'node_modules/bytestreamjs/LICENSE',
+      'node_modules/copy-to-clipboard/LICENSE',
+      'node_modules/plist/LICENSE',
     ]],
     ['Лицензии CSS', 'THIRD-PARTY-CSS-LICENSES.txt', [
       'node_modules/tailwindcss/LICENSE',

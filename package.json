@@ -16,7 +16,9 @@
   },
   "dependencies": {
     "asn1js": "4.1.0",
-    "pkijs": "4.0.1"
+    "copy-to-clipboard": "4.0.2",
+    "pkijs": "4.0.1",
+    "plist": "5.1.2"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
