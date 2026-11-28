@@ -1,0 +1,11 @@
+@import "tailwindcss" source(none);
+@source "../index.html";
+@source "./main.js";
+@source "../vite.config.js";
+@plugin "daisyui" {
+  themes: retro --default, dracula --prefersdark;
+}
+
+[hidden] {
+  display: none !important;
+}

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.mobileconfig
+*.key
+*.pem
+*.crt
+*.cer
