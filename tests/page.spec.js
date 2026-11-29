@@ -210,6 +210,7 @@ test('downloads an iPhone profile named after the installed identity', async ({ 
   await expect(page.getByRole('listitem')).toContainText([
     /«Настройки» → «Основные» → «VPN и управление устройством».*«Установить»/,
     /запрос пароля сертификата, вставьте пароль с этой страницы/,
+    /откройте адрес сервера в Safari\. На iPhone и iPad вход с сертификатом работает только в этом браузере/,
   ]);
 
   const settings = await page.evaluate(xml => {
