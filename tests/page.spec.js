@@ -207,6 +207,10 @@ test('downloads an iPhone profile named after the installed identity', async ({ 
   const profile = await download(page, 'Скачать для установки');
   expect(profile.name).toBe('client-install.mobileconfig');
   await expect(page.getByText(/удалите файл client-install\.mobileconfig/)).toBeVisible();
+  await expect(page.getByRole('listitem')).toContainText([
+    /«Настройки» → «Основные» → «VPN и управление устройством».*«Установить»/,
+    /запрос пароля сертификата, вставьте пароль с этой страницы/,
+  ]);
 
   const settings = await page.evaluate(xml => {
     const plist = new DOMParser().parseFromString(xml, 'application/xml');
