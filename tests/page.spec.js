@@ -158,11 +158,13 @@ test('prefills the model, switches platform instructions and supports manual cop
   for (const [target, instruction] of [
     ['ios', 'Профиль загружен'],
     ['windows', 'Текущий пользователь'],
-    ['mac', 'связку ключей «Вход»'],
+    ['mac', 'связку «Вход» (login)'],
   ]) {
     await platform.selectOption(target);
     await expect(steps).toContainText(instruction);
   }
+  await expect(steps).toContainText('В связку «Система» импортировать файл не нужно.');
+  await expect(steps).toContainText('«Разрешать всегда»');
   await platform.selectOption('');
   await expect(steps).toBeHidden();
 
